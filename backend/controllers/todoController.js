@@ -1,6 +1,6 @@
 import Todo from "../models/Todo.js";
 
-// GET all todo
+//GET all todos
 export const getTodos = async (req, res) => {
   try {
     const todos = await Todo.find({ userId: req.userId });
@@ -10,25 +10,41 @@ export const getTodos = async (req, res) => {
   }
 };
 
-// CREATE todo
+//CREATE todo
 export const createTodo = async (req, res) => {
   try {
     const todo = await Todo.create({
       title: req.body.title,
       userId: req.userId,
     });
+
     res.json(todo);
   } catch (err) {
     res.status(500).json({ message: "Failed to create todo" });
   }
 };
 
-// UPDATE todo (title / completed)
+//UPDATE todo (title / completed / completedAt)
 export const updateTodo = async (req, res) => {
   try {
+    const { completed, title } = req.body;
+
+    const updateData = {};
+
+    //handle completed toggle
+    if (typeof completed === "boolean") {
+      updateData.completed = completed;
+      updateData.completedAt = completed ? new Date() : null;
+    }
+
+    //handle title edit
+    if (title) {
+      updateData.title = title;
+    }
+
     const todo = await Todo.findOneAndUpdate(
       { _id: req.params.id, userId: req.userId },
-      req.body,
+      updateData,
       { new: true }
     );
 
@@ -38,18 +54,19 @@ export const updateTodo = async (req, res) => {
 
     res.json(todo);
   } catch (err) {
-    res.status(500).json({ message: "Failed to update/mark todo" });
+    res.status(500).json({ message: "Failed to update todo" });
   }
 };
 
-// DELETE todo
+//DELETE todo
 export const deleteTodo = async (req, res) => {
   try {
     await Todo.findOneAndDelete({
       _id: req.params.id,
       userId: req.userId,
     });
-    res.json({ message: " Task Deleted" });
+
+    res.json({ message: "Task deleted" });
   } catch (err) {
     res.status(500).json({ message: "Failed to delete todo" });
   }

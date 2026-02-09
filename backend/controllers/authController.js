@@ -2,29 +2,78 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
 
-//reg
+const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const passwordRegex = /^(?=.*[@!#&]).{8,}$/;
+
 export const register = async (req, res) => {
   try {
     const { name, email, password } = req.body;
 
-    const existingUser = await User.findOne({ email });
-    if (existingUser) {
-      return res.status(400).json({ message: "User already exists" });
+    //checks
+    if (!name || !email || !password) {
+      return res.status(400).json({
+        message: "All fields are required",
+      });
     }
 
-    const hash = await bcrypt.hash(password, 10);
-    await User.create({ name, email, password: hash });
+    if (!emailRegex.test(email)) {
+      return res.status(400).json({
+        message: "Invalid email format",
+      });
+    }
 
-    res.json({ message: "User registered successfully" });
+    if (!passwordRegex.test(password)) {
+      return res.status(400).json({
+        message:
+          "Password must be at least 8 characters and include a special character (@!#&)",
+      });
+    }
+
+    //Check existing user
+    const existingUser = await User.findOne({ email });
+    if (existingUser) {
+      return res.status(400).json({
+        message: "User already exists",
+      });
+    }
+
+    //Hash password
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    //Create user
+    const user = await User.create({
+      name,
+      email,
+      password: hashedPassword,
+    });
+
+    res.status(201).json({
+      message: "Registration successful",
+    });
   } catch (err) {
-    res.status(500).json({ message: "Registration failed" });
+    console.error("REGISTER ERROR:", err);
+    res.status(500).json({
+      message: "Registration failed",
+    });
   }
 };
+
 
 //login
 export const login = async (req, res) => {
   try {
     const { email, password } = req.body;
+
+    if (!emailRegex.test(email)) {
+      return res.status(400).json({ message: "Invalid email format" });
+    }
+
+    if (!passwordRegex.test(password)) {
+      return res.status(400).json({
+        message:
+          "Password must be at least 8 characters and contain a special character",
+      });
+    }
 
     const user = await User.findOne({ email });
     if (!user)
@@ -40,8 +89,15 @@ export const login = async (req, res) => {
       { expiresIn: "7d" }
     );
 
+    //send token as json response
     res.json({ token });
   } catch (err) {
     res.status(500).json({ message: "Login failed" });
   }
 };
+
+//logout
+// export const logout = (req, res) => {
+//   res.clearCookie("token");
+//   res.json({ message: "Logged out successfully" });
+// };
